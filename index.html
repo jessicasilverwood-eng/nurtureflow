@@ -4,6 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>NurtureFlow — ADHD-Friendly Pregnancy &amp; Training Coach</title>
+  <meta name="theme-color" content="#0F172A">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.json">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -123,6 +127,12 @@
       border: 1px solid var(--border);
     }
 
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      border-radius: 8px;
+    }
+
     /* Segmented Tabs (5 tabs) */
     .tabs {
       display: grid;
@@ -175,6 +185,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     /* NOW HERO - Traffic Light Focus */
@@ -235,6 +247,18 @@
     .signal-pill.good { background: var(--green-bg); color: var(--green); }
     .signal-pill.warn { background: var(--amber-bg); color: var(--amber); }
     .signal-pill.low  { background: var(--rose-bg); color: var(--rose); }
+
+    /* Subtle notice when using previous day's numbers */
+    .fallback-note {
+      display: none;
+      font-size: 0.78rem;
+      color: var(--amber);
+      background: var(--amber-bg);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      border-radius: 10px;
+      padding: 7px 11px;
+      margin-bottom: 12px;
+    }
 
     /* One-Thing Action Strip */
     .next-action {
@@ -437,6 +461,7 @@
       padding: 10px 14px;
       border-top: 1px solid var(--border);
       overflow-x: auto;
+      align-items: center;
     }
     .chip {
       white-space: nowrap;
@@ -448,6 +473,11 @@
       color: var(--accent);
       border: 1px solid var(--border);
       cursor: pointer;
+    }
+    .chip-clear {
+      color: var(--rose);
+      border-color: rgba(251, 113, 133, 0.45);
+      margin-left: auto;
     }
     .chat-input {
       display: flex;
@@ -563,6 +593,8 @@
           <span class="signal-pill good" id="signal-pill">Loading</span>
         </div>
 
+        <div class="fallback-note" id="fallback-note"></div>
+
         <div class="progress-track">
           <div class="progress-fill" id="preg-progress" style="width: 35%;"></div>
         </div>
@@ -656,7 +688,10 @@
     <!-- TAB 3: STATS & LOG -->
     <div id="tab-trends" class="tab-panel">
       <div class="card">
-        <div class="card-title"><span>14-Day HRV &amp; Resting HR</span></div>
+        <div class="card-title">
+          <span>14-Day HRV &amp; Resting HR</span>
+          <button class="btn btn-ghost btn-sm" id="copy-summary-btn" type="button" onclick="copyMidwifeSummary()">Copy 14-day summary</button>
+        </div>
         <div class="chart-box">
           <canvas id="trendChart"></canvas>
         </div>
@@ -692,14 +727,13 @@
     <!-- TAB 4: AI COACH -->
     <div id="tab-coach" class="tab-panel">
       <div class="chat-shell">
-        <div class="chat-msgs" id="chat-msgs">
-          <div class="msg ai">Hey! I can see your pregnancy week (due 14 Jun 2027) and your latest Garmin stats. Ask me anything—I'll keep answers short, clear, and zero-fluff.</div>
-        </div>
+        <div class="chat-msgs" id="chat-msgs"></div>
         <div class="chips">
           <button class="chip" type="button" onclick="quickAsk('Give me a 1-sentence verdict: push today or dial back based on my Garmin stats?')">Push or rest?</button>
           <button class="chip" type="button" onclick="quickAsk('I have 20 mins and low motivation. Give me the easiest effective workout for my week.')">20-min low-effort</button>
           <button class="chip" type="button" onclick="quickAsk('Quick Reformer Pilates modifications for my current week?')">Reformer mods</button>
           <button class="chip" type="button" onclick="quickAsk('Bullet-point update for baby and my body this week.')">Weekly update</button>
+          <button class="chip chip-clear" type="button" onclick="clearChat('coach')">Clear chat</button>
         </div>
         <div class="chat-input">
           <input id="chat-input" type="text" placeholder="Ask your coach..." onkeydown="if(event.key==='Enter') sendChat()">
@@ -711,14 +745,13 @@
     <!-- TAB 5: MIND / MENTAL HEALTH CHECK-IN -->
     <div id="tab-mind" class="tab-panel">
       <div class="chat-shell">
-        <div class="chat-msgs" id="mind-msgs">
-          <div class="msg ai">This space is just for your head—no workout goals, no fixing required. Tap a mode below or dump whatever is swirling.</div>
-        </div>
+        <div class="chat-msgs" id="mind-msgs"></div>
         <div class="chips">
           <button class="chip" type="button" onclick="quickMind('Mode: Just listen. I just need to vent and feel heard—no advice or problem-solving yet.')">Just listen</button>
           <button class="chip" type="button" onclick="quickMind('Mode: Untangle my brain. I am overwhelmed—summarize what I say into 3 calm bullets and 1 tiny next step.')">Untangle my brain</button>
           <button class="chip" type="button" onclick="quickMind('Mode: Ground me. Give me a fast 2-minute physical grounding reset for right now.')">Ground me (2 min)</button>
           <button class="chip" type="button" onclick="quickMind('Mode: Reality check. Help me gently reframe a negative or guilty thought using CBT in 2–3 short bullets.')">Reality check</button>
+          <button class="chip chip-clear" type="button" onclick="clearChat('mind')">Clear chat</button>
         </div>
         <div class="chat-input">
           <input id="mind-input" type="text" placeholder="Type whatever is on your mind..." onkeydown="if(event.key==='Enter') sendMind()">
@@ -766,8 +799,11 @@
   <script>
     const DEFAULT_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSSl01XCYJWaj-PPEcNRiHXIsqWnZOXukJBU7qIFYv73GMySXUYI6lD-FuNVTUnAYyhx57Xn387tQBY/pub?gid=1793581830&single=true&output=csv";
     const DEFAULT_DUE = "2027-06-14";
+    const COACH_GREETING = "Hey! I can see your pregnancy week (due 14 Jun 2027) and your latest Garmin stats. Ask me anything—I'll keep answers short, clear, and zero-fluff.";
+    const MIND_GREETING = "This space is just for your head—no workout goals, no fixing required. Tap a mode below or dump whatever is swirling.";
 
     let garminRows = [];
+    let latestValidRow = null;
     let activityRows = [];
     let trendChart = null;
     let chatHistory = [];
@@ -962,8 +998,23 @@
       }).filter(r => Object.values(r).some(v => v !== ""));
     }
 
+    function hasKeyMetrics(r) {
+      return Boolean((r.HRV_ms && r.HRV_ms !== "") || (r.Sleep_Hours && r.Sleep_Hours !== "") || (r.Body_Battery_High && r.Body_Battery_High !== ""));
+    }
+
     function renderStats(rows) {
-      const latest = rows[0];
+      const newestRow = rows[0];
+      const latest = rows.find(hasKeyMetrics) || newestRow;
+      latestValidRow = latest;
+
+      const noteEl = document.getElementById("fallback-note");
+      if (latest && newestRow && latest.Date !== newestRow.Date) {
+        noteEl.style.display = "block";
+        noteEl.textContent = `No overnight watch data for ${newestRow.Date} yet — showing your latest complete reading from ${latest.Date}.`;
+      } else {
+        noteEl.style.display = "none";
+      }
+
       document.getElementById("val-hrv").textContent = latest.HRV_ms ? `${latest.HRV_ms} ms` : "—";
       document.getElementById("sub-hrv").textContent = latest.HRV_Status || "—";
       document.getElementById("val-sleep").textContent = latest.Sleep_Hours ? `${latest.Sleep_Hours} h` : "—";
@@ -1043,6 +1094,35 @@
       });
     }
 
+    function avgOf(rows, field) {
+      const nums = rows.map(r => parseFloat(r[field])).filter(n => !isNaN(n) && n > 0);
+      if (!nums.length) return "—";
+      return (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(1);
+    }
+
+    async function copyMidwifeSummary() {
+      const s = getSettings();
+      const p = calcPregnancy(s.dueDate);
+      const recent = garminRows.slice(0, 14);
+      const dump = (localStorage.getItem("nf_brain_dump") || "").trim();
+      const text = [
+        `NurtureFlow 14-Day Summary (Week ${p.week}, Day ${p.day} · T${p.trimester} · Due ${s.dueDate})`,
+        `- Avg HRV: ${avgOf(recent, "HRV_ms")} ms | Avg Resting HR: ${avgOf(recent, "RHR_bpm")} bpm`,
+        `- Avg Sleep: ${avgOf(recent, "Sleep_Hours")} h (Score ${avgOf(recent, "Sleep_Score")})`,
+        `- Avg Daily Stress: ${avgOf(recent, "Avg_Stress")} | Avg Steps: ${avgOf(recent, "Steps")}`,
+        dump ? `- Notes / Brain dump:\n${dump}` : `- Notes: None recorded`
+      ].join("\n");
+
+      const btn = document.getElementById("copy-summary-btn");
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = "Copied!";
+        setTimeout(() => btn.textContent = "Copy 14-day summary", 1800);
+      } catch (e) {
+        prompt("Copy your 14-day summary:", text);
+      }
+    }
+
     async function loadAllData() {
       const s = getSettings();
       const dot = document.getElementById("sync-dot");
@@ -1061,7 +1141,7 @@
           garminRows = rows;
           renderStats(rows);
           dot.className = "status-dot live";
-          text.textContent = rows[0].Date;
+          text.textContent = latestValidRow ? latestValidRow.Date : rows[0].Date;
         } else {
           dot.className = "status-dot";
           text.textContent = "No rows";
@@ -1086,10 +1166,57 @@
         dot.className = "status-dot err";
         text.textContent = "Sync failed";
         err.style.display = "block";
-        err.textContent = "Could not load your Google Sheet CSV. Open this via NurtureFlow.vbs (localhost) and check your connection.";
+        err.textContent = "Could not load your Google Sheet CSV. Check your connection and CSV link in Settings.";
       } finally {
         btn.disabled = false;
       }
+    }
+
+    // Persistent chat helpers (keeps last 20 turns per chat in localStorage)
+    function saveChat(type) {
+      const key = type === "coach" ? "nf_chat_coach" : "nf_chat_mind";
+      const arr = type === "coach" ? chatHistory : mindHistory;
+      localStorage.setItem(key, JSON.stringify(arr.slice(-20)));
+    }
+
+    function renderChatFromHistory(type) {
+      const box = document.getElementById(type === "coach" ? "chat-msgs" : "mind-msgs");
+      const greeting = type === "coach" ? COACH_GREETING : MIND_GREETING;
+      const arr = type === "coach" ? chatHistory : mindHistory;
+      box.innerHTML = "";
+      const g = document.createElement("div");
+      g.className = "msg ai";
+      g.textContent = greeting;
+      box.appendChild(g);
+      arr.forEach(item => {
+        const div = document.createElement("div");
+        div.className = `msg ${item.role === "user" ? "user" : "ai"}`;
+        div.textContent = item.parts?.[0]?.text || "";
+        box.appendChild(div);
+      });
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function loadChats() {
+      try {
+        chatHistory = JSON.parse(localStorage.getItem("nf_chat_coach") || "[]");
+      } catch { chatHistory = []; }
+      try {
+        mindHistory = JSON.parse(localStorage.getItem("nf_chat_mind") || "[]");
+      } catch { mindHistory = []; }
+      renderChatFromHistory("coach");
+      renderChatFromHistory("mind");
+    }
+
+    function clearChat(type) {
+      if (type === "coach") {
+        chatHistory = [];
+        localStorage.removeItem("nf_chat_coach");
+      } else {
+        mindHistory = [];
+        localStorage.removeItem("nf_chat_mind");
+      }
+      renderChatFromHistory(type);
     }
 
     function appendMsg(role, text) {
@@ -1126,7 +1253,7 @@
       btn.disabled = true;
 
       const p = calcPregnancy(s.dueDate);
-      const l = garminRows[0] || {};
+      const l = latestValidRow || garminRows[0] || {};
       const sys = `You are NurtureFlow, a direct, encouraging, ADHD-friendly pregnancy & training coach. Keep answers short, scannable, and use bullet points instead of walls of text.
 Status: Week ${p.week}, Day ${p.day} (Trimester ${p.trimester}), due ${s.dueDate}.
 Latest Garmin (${l.Date || "not synced"}): HRV ${l.HRV_ms || "—"} (${l.HRV_Status || "—"}), RHR ${l.RHR_bpm || "—"}, Sleep ${l.Sleep_Hours || "—"}h (Score ${l.Sleep_Score || "—"}), Battery ${l.Body_Battery_High || "—"}/${l.Body_Battery_Low || "—"}, Stress ${l.Avg_Stress || "—"}.
@@ -1134,6 +1261,7 @@ Recent activities: ${activityRows.length ? JSON.stringify(activityRows.slice(0, 
 Always remind her to check with her midwife/OB for any concerning symptoms or medical clearance.`;
 
       chatHistory.push({ role: "user", parts: [{ text: prompt }] });
+      saveChat("coach");
       try {
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(s.apiKey)}`, {
           method: "POST",
@@ -1144,6 +1272,7 @@ Always remind her to check with her midwife/OB for any concerning symptoms or me
         if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
         const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "No response—try again.";
         chatHistory.push({ role: "model", parts: [{ text: reply }] });
+        saveChat("coach");
         thinking.textContent = reply;
       } catch (err) {
         thinking.textContent = `API error: ${err.message}`;
@@ -1186,7 +1315,7 @@ Always remind her to check with her midwife/OB for any concerning symptoms or me
       btn.disabled = true;
 
       const p = calcPregnancy(s.dueDate);
-      const l = garminRows[0] || {};
+      const l = latestValidRow || garminRows[0] || {};
       const sys = `You are a calm, warm, non-judgmental mental health & emotional check-in companion inside NurtureFlow, supporting an ADHD woman who is pregnant (Week ${p.week}, Day ${p.day}, Trimester ${p.trimester}, due ${s.dueDate}).
 Latest Garmin nervous-system context (${l.Date || "not synced"}): Sleep ${l.Sleep_Hours || "—"}h (Score ${l.Sleep_Score || "—"}), Stress ${l.Avg_Stress || "—"}, Body Battery ${l.Body_Battery_High || "—"}/${l.Body_Battery_Low || "—"}, HRV ${l.HRV_ms || "—"} (${l.HRV_Status || "—"}).
 Model your replies on ACT (validation + tiny values-based step), gentle CBT reframing, and ADHD-friendly brevity.
@@ -1198,6 +1327,7 @@ Rules:
 - You are not a therapist or doctor. If she ever mentions feeling unsafe or severe distress, respond with warmth and share Australian support numbers (Lifeline 13 11 14, PANDA 1300 726 306).`;
 
       mindHistory.push({ role: "user", parts: [{ text: prompt }] });
+      saveChat("mind");
       try {
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(s.apiKey)}`, {
           method: "POST",
@@ -1208,6 +1338,7 @@ Rules:
         if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
         const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "No response—try again.";
         mindHistory.push({ role: "model", parts: [{ text: reply }] });
+        saveChat("mind");
         thinking.textContent = reply;
       } catch (err) {
         thinking.textContent = `API error: ${err.message}`;
@@ -1220,6 +1351,7 @@ Rules:
       updatePregnancy();
       renderChecklist();
       loadDump();
+      loadChats();
       loadAllData();
     });
   </script>
