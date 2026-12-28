@@ -713,11 +713,11 @@
           <table>
             <thead>
               <tr>
-                <th>Date</th><th>HRV</th><th>Status</th><th>RHR</th><th>Sleep</th><th>Score</th><th>Battery</th><th>Stress</th><th>Steps</th>
+                <th>Date</th><th>HRV</th><th>Status</th><th>RHR</th><th>Sleep</th><th>Score</th><th>Deep / REM</th><th>Battery</th><th>Chg / Drn</th><th>Stress</th><th>Steps</th>
               </tr>
             </thead>
             <tbody id="history-body">
-              <tr><td colspan="9" style="text-align:center; color:var(--muted); padding:20px;">Waiting for Garmin data...</td></tr>
+              <tr><td colspan="11" style="text-align:center; color:var(--muted); padding:20px;">Waiting for Garmin data...</td></tr>
             </tbody>
           </table>
         </div>
@@ -1018,9 +1018,18 @@
       document.getElementById("val-hrv").textContent = latest.HRV_ms ? `${latest.HRV_ms} ms` : "—";
       document.getElementById("sub-hrv").textContent = latest.HRV_Status || "—";
       document.getElementById("val-sleep").textContent = latest.Sleep_Hours ? `${latest.Sleep_Hours} h` : "—";
-      document.getElementById("sub-sleep").textContent = `Score: ${latest.Sleep_Score || "—"}`;
+      const stageParts = [];
+      if (latest.Sleep_Deep_Hours) stageParts.push(`D ${latest.Sleep_Deep_Hours}h`);
+      if (latest.Sleep_REM_Hours) stageParts.push(`R ${latest.Sleep_REM_Hours}h`);
+      document.getElementById("sub-sleep").textContent = `Score: ${latest.Sleep_Score || "—"}${stageParts.length ? " · " + stageParts.join(" / ") : ""}`;
       document.getElementById("val-bb").textContent = (latest.Body_Battery_High || latest.Body_Battery_Low)
         ? `${latest.Body_Battery_High || "—"}/${latest.Body_Battery_Low || "—"}` : "—";
+      const bbSub = document.querySelector("#val-bb + .s");
+      if (bbSub) {
+        bbSub.textContent = (latest.Body_Battery_Charged || latest.Body_Battery_Drained)
+          ? `+${latest.Body_Battery_Charged || "—"} / -${latest.Body_Battery_Drained || "—"}`
+          : "High / Low";
+      }
       document.getElementById("val-stress").textContent = latest.Avg_Stress || "—";
       document.getElementById("sub-rhr").textContent = `RHR: ${latest.RHR_bpm || "—"} bpm`;
 
@@ -1063,7 +1072,9 @@
           <td>${r.RHR_bpm || "—"}</td>
           <td>${r.Sleep_Hours || "—"}</td>
           <td>${r.Sleep_Score || "—"}</td>
+          <td>${(r.Sleep_Deep_Hours || r.Sleep_REM_Hours) ? `${r.Sleep_Deep_Hours || "—"} / ${r.Sleep_REM_Hours || "—"}` : "—"}</td>
           <td>${(r.Body_Battery_High || r.Body_Battery_Low) ? `${r.Body_Battery_High || "—"}/${r.Body_Battery_Low || "—"}` : "—"}</td>
+          <td>${(r.Body_Battery_Charged || r.Body_Battery_Drained) ? `+${r.Body_Battery_Charged || "—"} / -${r.Body_Battery_Drained || "—"}` : "—"}</td>
           <td>${r.Avg_Stress || "—"}</td>
           <td>${r.Steps ? Number(r.Steps).toLocaleString() : "—"}</td>
         </tr>
@@ -1108,7 +1119,8 @@
       const text = [
         `NurtureFlow 14-Day Summary (Week ${p.week}, Day ${p.day} · T${p.trimester} · Due ${s.dueDate})`,
         `- Avg HRV: ${avgOf(recent, "HRV_ms")} ms | Avg Resting HR: ${avgOf(recent, "RHR_bpm")} bpm`,
-        `- Avg Sleep: ${avgOf(recent, "Sleep_Hours")} h (Score ${avgOf(recent, "Sleep_Score")})`,
+        `- Avg Sleep: ${avgOf(recent, "Sleep_Hours")} h (Score ${avgOf(recent, "Sleep_Score")} · Deep ${avgOf(recent, "Sleep_Deep_Hours")}h / REM ${avgOf(recent, "Sleep_REM_Hours")}h)`,
+        `- Avg Body Battery: +${avgOf(recent, "Body_Battery_Charged")} charged / -${avgOf(recent, "Body_Battery_Drained")} drained`,
         `- Avg Daily Stress: ${avgOf(recent, "Avg_Stress")} | Avg Steps: ${avgOf(recent, "Steps")}`,
         dump ? `- Notes / Brain dump:\n${dump}` : `- Notes: None recorded`
       ].join("\n");
@@ -1256,7 +1268,7 @@
       const l = latestValidRow || garminRows[0] || {};
       const sys = `You are NurtureFlow, a direct, encouraging, ADHD-friendly pregnancy & training coach. Keep answers short, scannable, and use bullet points instead of walls of text.
 Status: Week ${p.week}, Day ${p.day} (Trimester ${p.trimester}), due ${s.dueDate}.
-Latest Garmin (${l.Date || "not synced"}): HRV ${l.HRV_ms || "—"} (${l.HRV_Status || "—"}), RHR ${l.RHR_bpm || "—"}, Sleep ${l.Sleep_Hours || "—"}h (Score ${l.Sleep_Score || "—"}), Battery ${l.Body_Battery_High || "—"}/${l.Body_Battery_Low || "—"}, Stress ${l.Avg_Stress || "—"}.
+Latest Garmin (${l.Date || "not synced"}): HRV ${l.HRV_ms || "—"} (${l.HRV_Status || "—"}), RHR ${l.RHR_bpm || "—"}, Sleep ${l.Sleep_Hours || "—"}h (Score ${l.Sleep_Score || "—"}, Deep ${l.Sleep_Deep_Hours || "—"}h, REM ${l.Sleep_REM_Hours || "—"}h), Battery ${l.Body_Battery_High || "—"}/${l.Body_Battery_Low || "—"} (+${l.Body_Battery_Charged || "—"}/-${l.Body_Battery_Drained || "—"}), Stress ${l.Avg_Stress || "—"}.
 Recent activities: ${activityRows.length ? JSON.stringify(activityRows.slice(0, 5)) : "none imported"}.
 Always remind her to check with her midwife/OB for any concerning symptoms or medical clearance.`;
 
