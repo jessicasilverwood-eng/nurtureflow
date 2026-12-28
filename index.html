@@ -400,6 +400,71 @@
     .day-title { font-weight: 700; font-size: 0.95rem; margin-bottom: 4px; }
     .day-desc { font-size: 0.82rem; color: var(--muted); }
 
+    .day-card {
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.1s ease;
+    }
+    .day-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+    .day-card .tap-hint {
+      font-size: 0.72rem;
+      color: var(--accent);
+      margin-top: 6px;
+      font-weight: 600;
+    }
+    .workout-detail-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-top: 14px;
+    }
+    .workout-detail-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .workout-detail-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .workout-detail-meta {
+      font-size: 0.78rem;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .workout-detail-steps {
+      list-style: none;
+      display: grid;
+      gap: 7px;
+      font-size: 0.86rem;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+    .workout-detail-steps li {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+    .workout-detail-steps li strong {
+      color: var(--accent);
+    }
+    .workout-cue {
+      font-size: 0.8rem;
+      color: var(--muted);
+      background: rgba(56, 189, 248, 0.08);
+      border-left: 3px solid var(--accent);
+      padding: 8px 10px;
+      border-radius: 6px;
+    }
+
     /* Energy Swap Buttons */
     .swap-row {
       display: flex;
@@ -643,7 +708,8 @@
             <strong>Your 1 Main Workout Focus Today <span id="workout-override-badge" class="override-badge" style="display:none;">Coach Updated</span></strong>
             <span id="today-workout">Loading...</span>
           </div>
-          <div style="display:flex; gap:6px; align-items:center;">
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <button class="btn btn-ghost btn-sm" type="button" onclick="openTodayDetails()">View guide</button>
             <button class="btn btn-ghost btn-sm" id="reset-workout-btn" type="button" style="display:none;" onclick="clearTodayOverride()">Reset</button>
             <button class="btn" type="button" onclick="switchTab('coach', document.querySelectorAll('.tab-btn')[3])">Ask Coach</button>
           </div>
@@ -710,6 +776,7 @@
         </div>
         <div id="mood-tip" style="font-size:0.86rem; color:var(--amber); margin-bottom:12px; display:none;"></div>
         <div class="plan-grid" id="plan-grid"></div>
+        <div class="workout-detail-box" id="workout-detail-box" style="display:none;"></div>
       </div>
 
       <div class="card">
@@ -955,31 +1022,31 @@
     function getPlanForTrimester(t) {
       const plans = {
         1: [
-          ["Reformer Pilates", "Low-mod flow, focus on breath."],
-          ["Easy Walk / Cardio", "30 min conversational pace."],
-          ["Light Strength", "World Gym Cairns, controlled reps."],
-          ["Rest & Stretch", "Mobility + Wellness Zone."],
-          ["Reformer Pilates", "Glutes & posture focus."],
-          ["Casual Walk / Swim", "No pressure, just move."],
-          ["Full Rest", "Sleep & recharge."]
+          { title: "Reformer Pilates", desc: "45 min · Low-mod flow, focus on breath.", meta: "45 min · RPE 5–6/10 · Conversational pace", steps: ["<strong>Warm-up (5 min):</strong> Footwork on light-to-medium springs, exhale to engage pelvic floor.", "<strong>Main flow (35 min):</strong> Controlled legs in straps, seated rows, side-lying glute work. Keep nausea/dizziness checks in mind.", "<strong>Cool-down (5 min):</strong> Child's pose on knees wide, hip flexor stretch, slow box breathing."], cue: "Pace & cue: Exhale on the effort, never hold your breath (no Valsalva). Stop immediately if you feel dizzy or overheated." },
+          { title: "Easy Walk / Cardio", desc: "30 min · Conversational Zone 2 pace.", meta: "30 min · RPE 5/10 · Full-sentence talk test", steps: ["<strong>0–5 min:</strong> Easy stroll to loosen calves and hips.", "<strong>5–25 min:</strong> Steady brisk walk, easy bike, or light jog ONLY if you already jog regularly and feel good—able to speak in full sentences the whole time.", "<strong>25–30 min:</strong> Slow down to cool off and hydrate."], cue: "Pace & cue: If you're breathing too hard to chat, dial the pace down. Drink electrolytes in Cairns heat." },
+          { title: "Light Strength", desc: "35 min · World Gym Cairns, controlled reps.", meta: "35 min · 2–3 sets × 10–12 reps · RPE 6/10", steps: ["<strong>Goblet Squat:</strong> 3 × 10 (tempo 2 sec down, stand tall, knees track toes).", "<strong>Seated Cable Row:</strong> 3 × 12 (pull elbows to ribs, squeeze shoulder blades).", "<strong>Dumbbell Romanian Deadlift:</strong> 3 × 10 (soft knees, hinge hips back, neutral spine).", "<strong>Incline Push-Up:</strong> 2 × 10 (hands on bench, keep ribs stacked over hips).", "<strong>Bird-Dog:</strong> 2 × 8/side (slow, hips level)."], cue: "Rest 60–90 sec between sets. Leave 3–4 good reps in the tank—no maxing out." },
+          { title: "Rest & Stretch", desc: "15–20 min · Mobility + Wellness Zone.", meta: "15–20 min · Recovery focus", steps: ["<strong>Hip Flexor Stretch:</strong> 2 × 45 sec/side (gentle, no over-stretching).", "<strong>Cat-Cow:</strong> 10 slow breaths moving through upper back.", "<strong>Thoracic Open Books:</strong> 8/side lying on your side.", "<strong>Optional:</strong> Short, gentle recovery stroll or legs up against the wall for 5 min."], cue: "Avoid hot saunas/spas during pregnancy—stick to gentle cool recovery." },
+          { title: "Reformer Pilates", desc: "45 min · Glutes & posture focus.", meta: "45 min · RPE 5–6/10", steps: ["<strong>Warm-up (5 min):</strong> Pelvic curls (only if comfortable) or neutral bridge.", "<strong>Main (35 min):</strong> Scooters, lunge prep with hands on bar, kneeling arm pulls for upper back posture.", "<strong>Cool-down (5 min):</strong> Figure-4 glute stretch seated or lying."], cue: "Tell your instructor you're pregnant so they can cue spring swaps and upright alternatives." },
+          { title: "Casual Walk / Swim", desc: "25–35 min · No pressure, just move.", meta: "25–35 min · RPE 4–5/10 · Fun & easy", steps: ["<strong>Option A (Walk):</strong> 25–35 min easy loop at your own pace.", "<strong>Option B (Swim):</strong> Easy freestyle/breaststroke laps with rest at the wall whenever you want."], cue: "No pace targets today—just get outside and enjoy moving." },
+          { title: "Full Rest", desc: "Sleep, hydrate & recharge.", meta: "Off day · Recovery", steps: ["Sleep in or take a 20-min afternoon nap if tired.", "Hit your water/electrolytes and prenatal vitamins."], cue: "Rest days are when your body builds blood volume and recovers." }
         ],
         2: [
-          ["Reformer Pilates", "Use wedge for flat-back blocks."],
-          ["Upper + Core", "Rows, press, Pallof press."],
-          ["Easy Zone 2", "35–40 min walk, bike, or swim."],
-          ["Reformer / Mobility", "Controlled single-leg & hips."],
-          ["Lower Strength", "Goblet squats, RDLs, glute bridges."],
-          ["Morning Walk", "Beat the Cairns humidity."],
-          ["Rest & Recovery", "Stretch + early night."]
+          { title: "Reformer Pilates", desc: "45 min · Use wedge for flat-back blocks.", meta: "45 min · RPE 6/10 · Pregnancy wedge ready", steps: ["<strong>Setup:</strong> Ask for the pregnancy wedge for any supine (flat-back) exercises like footwork or legs in straps.", "<strong>Main flow (35 min):</strong> Side-lying glute series, seated rows/hug-a-tree, standing/kneeling balance work (hold bar/pole if wobbly).", "<strong>Core swap:</strong> Skip crunches/roll-ups; do seated pelvic floor + exhale lifts or side-lying leg work.", "<strong>Cool-down (5 min):</strong> Wide-knee child's pose & calf stretch."], cue: "Relaxin makes joints looser in T2—stay inside your controlled range rather than pushing end-range splits." },
+          { title: "Upper + Deep Core", desc: "40 min · Rows, press, Pallof press.", meta: "40 min · 3 sets × 10–12 reps · RPE 6–7/10", steps: ["<strong>Warm-up (5 min):</strong> Band pull-aparts × 15, arm circles, wall angels × 10.", "<strong>Seated Cable Row:</strong> 3 × 12 (chest tall, exhale as you pull).", "<strong>Incline Dumbbell Press:</strong> 3 × 10 (bench at 30–45°, no flat bench).", "<strong>Single-Arm DB Shoulder Press (seated):</strong> 3 × 10/side (braced core, no arching).", "<strong>Pallof Press (cable/band):</strong> 3 × 10/side (anti-rotation core, exhale on press).", "<strong>Side Plank (knees or feet):</strong> 2 × 25–30 sec/side."], cue: "Rest 60–90 sec between sets. Watch your belly midline—if you see coning/doming, lower the weight or exhale more." },
+          { title: "Easy Zone 2", desc: "35–40 min · Walk, stationary bike, or swim.", meta: "35–40 min · RPE 5–6/10 · Talk-test pace", steps: ["<strong>Warm-up (5 min):</strong> Easy spin, stroll, or swim.", "<strong>Main set (25–30 min):</strong> Steady Zone 2 effort—you should be able to speak in short sentences without gasping. If running: keep it easy/conversational (no speed work or sprints) and switch to walk intervals if pelvic pressure appears.", "<strong>Cool-down (5 min):</strong> Easy pace down, sip cold water/electrolytes."], cue: "Skip HR-zone chasing in pregnancy (resting HR naturally sits higher). Use the talk test instead." },
+          { title: "Reformer / Mobility", desc: "35–45 min · Controlled single-leg & hips.", meta: "35–45 min · RPE 5/10 · Low impact", steps: ["<strong>Hips (10 min):</strong> 90/90 gentle switches, cat-cow, supported squat holds.", "<strong>Main (25 min):</strong> Controlled Reformer flow OR home band glute bridges (elevated upper back on couch), clamshells 3 × 12/side, bird-dogs 2 × 10/side.", "<strong>Breath (5 min):</strong> 360° ribcage breathing—inhale ribs wide, exhale gently lift pelvic floor."], cue: "Great day to swap in if sleep or Body Battery dipped overnight." },
+          { title: "Lower Strength", desc: "40 min · Goblet squats, RDLs, glute bridges.", meta: "40 min · 3 sets × 10–12 reps · RPE 6–7/10", steps: ["<strong>Warm-up (5 min):</strong> Bodyweight box squats × 10, hip hinges × 10, lateral band walks × 10/side.", "<strong>Goblet Squat (wider stance for bump):</strong> 3 × 10 (tempo 3 sec down, exhale up).", "<strong>Dumbbell RDL:</strong> 3 × 10–12 (push hips back, slight knee bend, protect lower back).", "<strong>Supported Split Squat (hand on rack/wall):</strong> 2 × 10/side.", "<strong>Incline Glute Bridge (shoulders on bench):</strong> 3 × 12 (squeeze glutes at top, pause 1 sec).", "<strong>Farmer's Carry:</strong> 2 × 30 sec (tall posture, light-mod DBs)."], cue: "Keep stance slightly wider as your bump grows. Stop if you feel pelvic heaviness or pubic-bone pain." },
+          { title: "Morning Walk", desc: "30–40 min · Beat the Cairns humidity.", meta: "30–40 min · RPE 4–5/10 · Early morning", steps: ["<strong>0–5 min:</strong> Easy start to wake up ankles and hips.", "<strong>5–35 min:</strong> Comfortable brisk walk along the Esplanade or shaded loop.", "<strong>Finish:</strong> Stretch calves and rehydrate with electrolytes."], cue: "Go early before the heat peaks—pregnancy makes your core temp climb faster." },
+          { title: "Rest & Recovery", desc: "Full rest · Stretch + early night.", meta: "Off day · Recharge", steps: ["Zero workout guilt today.", "Optional 10 min gentle hip/back stretching before bed."], cue: "Check your 14-day HRV trend on the Stats & Log tab and prep for Monday." }
         ],
         3: [
-          ["Reformer Pilates", "Side-lying & seated focus."],
-          ["Light Strength", "Supported rows & bands."],
-          ["Easy Walk / Swim", "25 min feel-good movement."],
-          ["Mobility", "Hips, cat-cow, breathwork."],
-          ["Light Full-Body", "Long rests, comfy stance."],
-          ["Gentle Walk", "Keep it cool & easy."],
-          ["Full Rest", "Prioritise sleep."]
+          { title: "Reformer Pilates", desc: "40–45 min · Side-lying & seated focus.", meta: "40–45 min · RPE 4–5/10 · Supported", steps: ["<strong>Setup:</strong> Seated, standing (with balance support), or side-lying with a cushion/ball between knees.", "<strong>Main (30 min):</strong> Seated arm rows, side-lying leg circles, supported squats holding the tower/bar.", "<strong>Cool-down (10 min):</strong> Cat-cow, wide-knee child's pose, slow birth-prep exhale breathing."], cue: "Focus on pelvic floor relaxation (letting go on the inhale) as well as gentle support." },
+          { title: "Light Strength", desc: "30 min · Supported rows & bands.", meta: "30 min · 2–3 sets × 10–12 reps · RPE 5/10", steps: ["<strong>Box Squat to Bench:</strong> 3 × 10 (controlled sit-and-stand).", "<strong>Seated Band/Cable Row:</strong> 3 × 12 (posture focus).", "<strong>Wall or High-Incline Push-Up:</strong> 2 × 10.", "<strong>Seated Lateral Raises:</strong> 2 × 12 (light DBs).", "<strong>Standing Calf Raises (holding wall):</strong> 2 × 12."], cue: "Longer rests (90+ sec) between sets. Move smooth and steady." },
+          { title: "Easy Walk / Swim", desc: "25 min · Feel-good low-impact movement.", meta: "25 min · RPE 4–5/10", steps: ["<strong>Option A (Walk):</strong> 25 min flat, shaded path—break into 2 × 12 min if tired.", "<strong>Option B (Pool):</strong> Buoyancy takes weight off your pelvis and back—easy water walking or gentle laps."], cue: "If you feel Braxton Hicks or pelvic pressure, slow down and rest." },
+          { title: "Mobility & Breath", desc: "20 min · Hips, cat-cow, breathwork.", meta: "20 min · Recovery & birth prep", steps: ["<strong>Cat-Cow:</strong> 10 slow breaths.", "<strong>Hip Circles on Birth Ball (if you have one):</strong> 3 min each direction.", "<strong>Side-Lying Open Books:</strong> 8/side.", "<strong>Pelvic Floor Downtraining:</strong> 5 min slow belly breaths, soften jaw & shoulders."], cue: "Short and calming—great right before bed." },
+          { title: "Light Full-Body", desc: "30 min · Long rests, comfy stance.", meta: "30 min · 2 sets × 10 reps · RPE 5/10", steps: ["<strong>Sumo DB Squat (wide stance):</strong> 2 × 10.", "<strong>Seated Chest Press (incline/band):</strong> 2 × 10.", "<strong>Single-Arm DB Row (hand on bench):</strong> 2 × 10/side.", "<strong>Clamshells (side-lying):</strong> 2 × 12/side."], cue: "Treat every workout as a bonus—do 1 round if energy is low." },
+          { title: "Gentle Walk", desc: "20–25 min · Keep it cool & easy.", meta: "20–25 min · RPE 4/10", steps: ["Easy stroll in the shade or air-con.", "Sip cold water and put your feet up afterwards."], cue: "Zero pressure on speed or distance." },
+          { title: "Full Rest", desc: "Prioritise sleep & feet up.", meta: "Off day · Recharge", steps: ["Take naps freely and hydrate well."], cue: "Saving energy for the big day matters most now." }
         ]
       };
       return plans[t] || plans[2];
@@ -1025,8 +1092,9 @@
       const idx = new Date().getDay() === 0 ? 6 : new Date().getDay() - 1;
       const plan = getPlanForTrimester(p.trimester);
       const ov = getTodayOverride();
-      const todayTitle = ov ? ov.title : plan[idx][0];
-      const todayDesc = ov ? ov.desc : plan[idx][1];
+      const todayItem = plan[idx];
+      const todayTitle = ov ? ov.title : todayItem.title;
+      const todayDesc = ov ? ov.desc : todayItem.desc;
 
       document.getElementById("today-workout").textContent = todayDesc ? `${todayTitle} — ${todayDesc}` : todayTitle;
       const badge = document.getElementById("workout-override-badge");
@@ -1034,17 +1102,71 @@
       if (badge) badge.style.display = ov ? "inline-block" : "none";
       if (resetBtn) resetBtn.style.display = ov ? "inline-block" : "none";
 
+      window._currentPlan = plan;
+      window._currentDays = days;
+      window._todayIdx = idx;
+
       document.getElementById("plan-grid").innerHTML = days.map((d, i) => {
         const isToday = i === idx;
-        const title = isToday && ov ? ov.title : plan[i][0];
-        const desc = isToday && ov ? ov.desc : plan[i][1];
+        const item = plan[i];
+        const title = isToday && ov ? ov.title : item.title;
+        const desc = isToday && ov ? ov.desc : item.desc;
         return `
-        <div class="day-card ${isToday ? "today" : ""}">
+        <div class="day-card ${isToday ? "today" : ""}" onclick="showDayDetails(${i})">
           <div class="day-tag"><span>${d}</span>${isToday ? `<span>TODAY${ov ? " · UPDATED" : ""}</span>` : ""}</div>
           <div class="day-title">${title}</div>
           <div class="day-desc">${desc}</div>
+          <div class="tap-hint">Tap for sets, pace &amp; guide →</div>
         </div>`;
       }).join("");
+
+      showDayDetails(idx, false);
+    }
+
+    function showDayDetails(i, scrollIntoView = true) {
+      const box = document.getElementById("workout-detail-box");
+      const plan = window._currentPlan || [];
+      const days = window._currentDays || ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+      const idx = window._todayIdx ?? 0;
+      const item = plan[i];
+      if (!item || !box) return;
+
+      const ov = (i === idx) ? getTodayOverride() : null;
+      const title = ov ? `${days[i]}: ${ov.title} (Coach Updated)` : `${days[i]}: ${item.title}`;
+      const meta = ov ? "Custom swap from AI Coach" : item.meta;
+      const steps = ov
+        ? [`<li><strong>Coach plan:</strong> ${ov.desc}</li>`, `<li><strong>Need more detail?</strong> Open <strong>AI Coach</strong> and ask for exact sets, reps, or pace for this swap.</li>`]
+        : item.steps.map(s => `<li>${s}</li>`);
+      const cue = ov ? "Tip: You can tap Reset on the Today tab anytime to go back to the default workout." : item.cue;
+
+      box.style.display = "block";
+      box.innerHTML = `
+        <div class="workout-detail-header">
+          <div>
+            <div class="workout-detail-title">${title}</div>
+            <div class="workout-detail-meta">${meta}</div>
+          </div>
+          <button class="btn btn-sm" type="button" onclick="askCoachForDay(${i})">Ask Coach to tweak</button>
+        </div>
+        <ul class="workout-detail-steps">${steps.join("")}</ul>
+        <div class="workout-cue">${cue}</div>
+      `;
+      if (scrollIntoView) box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function askCoachForDay(i) {
+      const plan = window._currentPlan || [];
+      const days = window._currentDays || [];
+      const item = plan[i];
+      switchTab("coach", document.querySelectorAll(".tab-btn")[3]);
+      if (item) {
+        quickAsk(`Give me a quick, pregnancy-safe variation or exact pace/weights for ${days[i]}'s workout (${item.title}) based on my latest Garmin stats.`);
+      }
+    }
+
+    function openTodayDetails() {
+      switchTab("plan", document.querySelectorAll(".tab-btn")[1]);
+      showDayDetails(window._todayIdx ?? 0, true);
     }
 
     function applyMood(mood) {
