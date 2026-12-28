@@ -455,6 +455,41 @@
     .msg.user { align-self: flex-end; background: var(--accent); color: #0F172A; font-weight: 600; }
     .msg.ai { align-self: flex-start; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
 
+    .msg-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    .msg-action-btn {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent);
+      cursor: pointer;
+    }
+    .msg-action-btn:hover { background: var(--accent); color: #0F172A; }
+    .msg-action-btn.applied {
+      border-color: rgba(52, 211, 153, 0.5);
+      background: var(--green-bg);
+      color: var(--green);
+    }
+    .override-badge {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(167, 139, 250, 0.18);
+      color: var(--purple);
+      margin-left: 6px;
+    }
+
     .chips {
       display: flex;
       gap: 8px;
@@ -605,10 +640,13 @@
 
         <div class="next-action">
           <div>
-            <strong>Your 1 Main Workout Focus Today</strong>
+            <strong>Your 1 Main Workout Focus Today <span id="workout-override-badge" class="override-badge" style="display:none;">Coach Updated</span></strong>
             <span id="today-workout">Loading...</span>
           </div>
-          <button class="btn" type="button" onclick="switchTab('coach', document.querySelectorAll('.tab-btn')[3])">Ask Coach</button>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button class="btn btn-ghost btn-sm" id="reset-workout-btn" type="button" style="display:none;" onclick="clearTodayOverride()">Reset</button>
+            <button class="btn" type="button" onclick="switchTab('coach', document.querySelectorAll('.tab-btn')[3])">Ask Coach</button>
+          </div>
         </div>
       </div>
 
@@ -947,6 +985,30 @@
       return plans[t] || plans[2];
     }
 
+    function getTodayOverride() {
+      try {
+        const raw = localStorage.getItem(`nf_workout_override_${todayKey()}`);
+        return raw ? JSON.parse(raw) : null;
+      } catch { return null; }
+    }
+
+    function setTodayOverride(title, desc) {
+      localStorage.setItem(`nf_workout_override_${todayKey()}`, JSON.stringify({ title, desc, savedAt: new Date().toISOString() }));
+      updatePregnancy();
+    }
+
+    function clearTodayOverride() {
+      localStorage.removeItem(`nf_workout_override_${todayKey()}`);
+      updatePregnancy();
+    }
+
+    function getRecentMindContext() {
+      const lastUser = [...mindHistory].reverse().find(m => m.role === "user")?.parts?.[0]?.text || "";
+      const lastAi = [...mindHistory].reverse().find(m => m.role === "model")?.parts?.[0]?.text || "";
+      if (!lastUser && !lastAi) return "None yet today.";
+      return `Last Mind check-in: "${lastUser.slice(0, 180)}" | Companion note: "${lastAi.slice(0, 180)}"`;
+    }
+
     function updatePregnancy() {
       const s = getSettings();
       const p = calcPregnancy(s.dueDate);
@@ -962,15 +1024,27 @@
       const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
       const idx = new Date().getDay() === 0 ? 6 : new Date().getDay() - 1;
       const plan = getPlanForTrimester(p.trimester);
-      document.getElementById("today-workout").textContent = `${plan[idx][0]} — ${plan[idx][1]}`;
+      const ov = getTodayOverride();
+      const todayTitle = ov ? ov.title : plan[idx][0];
+      const todayDesc = ov ? ov.desc : plan[idx][1];
 
-      document.getElementById("plan-grid").innerHTML = days.map((d, i) => `
-        <div class="day-card ${i === idx ? "today" : ""}">
-          <div class="day-tag"><span>${d}</span>${i === idx ? "<span>TODAY</span>" : ""}</div>
-          <div class="day-title">${plan[i][0]}</div>
-          <div class="day-desc">${plan[i][1]}</div>
-        </div>
-      `).join("");
+      document.getElementById("today-workout").textContent = todayDesc ? `${todayTitle} — ${todayDesc}` : todayTitle;
+      const badge = document.getElementById("workout-override-badge");
+      const resetBtn = document.getElementById("reset-workout-btn");
+      if (badge) badge.style.display = ov ? "inline-block" : "none";
+      if (resetBtn) resetBtn.style.display = ov ? "inline-block" : "none";
+
+      document.getElementById("plan-grid").innerHTML = days.map((d, i) => {
+        const isToday = i === idx;
+        const title = isToday && ov ? ov.title : plan[i][0];
+        const desc = isToday && ov ? ov.desc : plan[i][1];
+        return `
+        <div class="day-card ${isToday ? "today" : ""}">
+          <div class="day-tag"><span>${d}</span>${isToday ? `<span>TODAY${ov ? " · UPDATED" : ""}</span>` : ""}</div>
+          <div class="day-title">${title}</div>
+          <div class="day-desc">${desc}</div>
+        </div>`;
+      }).join("");
     }
 
     function applyMood(mood) {
@@ -1201,9 +1275,16 @@
       g.textContent = greeting;
       box.appendChild(g);
       arr.forEach(item => {
+        const raw = item.parts?.[0]?.text || "";
         const div = document.createElement("div");
         div.className = `msg ${item.role === "user" ? "user" : "ai"}`;
-        div.textContent = item.parts?.[0]?.text || "";
+        if (item.role === "model" && type === "coach") {
+          const { clean, update } = extractPlanUpdate(raw);
+          div.textContent = clean;
+          attachWorkoutButton(div, clean, update);
+        } else {
+          div.textContent = raw;
+        }
         box.appendChild(div);
       });
       box.scrollTop = box.scrollHeight;
@@ -1231,11 +1312,47 @@
       renderChatFromHistory(type);
     }
 
-    function appendMsg(role, text) {
+    function extractPlanUpdate(text) {
+      const m = text.match(/\[PLAN_UPDATE:\s*([^|\]]+?)\s*\|\s*([^\]]+?)\s*\]/i);
+      if (!m) return { clean: text, update: null };
+      return {
+        clean: text.replace(m[0], "").trim(),
+        update: { title: m[1].trim(), desc: m[2].trim() }
+      };
+    }
+
+    function attachWorkoutButton(div, cleanText, explicitUpdate) {
+      const actions = document.createElement("div");
+      actions.className = "msg-actions";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "msg-action-btn";
+      btn.textContent = explicitUpdate ? `Use: ${explicitUpdate.title}` : "Set as today's workout";
+      btn.onclick = () => {
+        if (explicitUpdate) {
+          setTodayOverride(explicitUpdate.title, explicitUpdate.desc);
+        } else {
+          const shortDesc = cleanText.replace(/\s+/g, " ").slice(0, 120);
+          setTodayOverride("Coach Swap", shortDesc);
+        }
+        btn.textContent = "Updated Today & Week Plan ✓";
+        btn.classList.add("applied");
+      };
+      actions.appendChild(btn);
+      div.appendChild(actions);
+    }
+
+    function appendMsg(role, text, addAction = false) {
       const box = document.getElementById("chat-msgs");
       const div = document.createElement("div");
       div.className = `msg ${role}`;
-      div.textContent = text;
+      if (role === "ai") {
+        const { clean, update } = extractPlanUpdate(text);
+        div.textContent = clean;
+        if (addAction) attachWorkoutButton(div, clean, update);
+      } else {
+        div.textContent = text;
+      }
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
       return div;
@@ -1270,6 +1387,9 @@
 Status: Week ${p.week}, Day ${p.day} (Trimester ${p.trimester}), due ${s.dueDate}.
 Latest Garmin (${l.Date || "not synced"}): HRV ${l.HRV_ms || "—"} (${l.HRV_Status || "—"}), RHR ${l.RHR_bpm || "—"}, Sleep ${l.Sleep_Hours || "—"}h (Score ${l.Sleep_Score || "—"}, Deep ${l.Sleep_Deep_Hours || "—"}h, REM ${l.Sleep_REM_Hours || "—"}h), Battery ${l.Body_Battery_High || "—"}/${l.Body_Battery_Low || "—"} (+${l.Body_Battery_Charged || "—"}/-${l.Body_Battery_Drained || "—"}), Stress ${l.Avg_Stress || "—"}.
 Recent activities: ${activityRows.length ? JSON.stringify(activityRows.slice(0, 5)) : "none imported"}.
+Mental/emotional context from the Mind tab: ${getRecentMindContext()}
+If the user asks to change, swap, lighten, or plan today's workout (or if her Garmin stats or Mind check-in clearly call for a lighter day), end your reply on a new line with this exact tag so the dashboard updates automatically:
+[PLAN_UPDATE: Short Title | 1-sentence workout summary]
 Always remind her to check with her midwife/OB for any concerning symptoms or medical clearance.`;
 
       chatHistory.push({ role: "user", parts: [{ text: prompt }] });
@@ -1285,7 +1405,12 @@ Always remind her to check with her midwife/OB for any concerning symptoms or me
         const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "No response—try again.";
         chatHistory.push({ role: "model", parts: [{ text: reply }] });
         saveChat("coach");
-        thinking.textContent = reply;
+        const { clean, update } = extractPlanUpdate(reply);
+        thinking.textContent = clean;
+        if (update) {
+          setTodayOverride(update.title, update.desc);
+        }
+        attachWorkoutButton(thinking, clean, update);
       } catch (err) {
         thinking.textContent = `API error: ${err.message}`;
       } finally {
@@ -1360,10 +1485,10 @@ Rules:
     }
 
     window.addEventListener("DOMContentLoaded", () => {
+      loadChats();
       updatePregnancy();
       renderChecklist();
       loadDump();
-      loadChats();
       loadAllData();
     });
   </script>
